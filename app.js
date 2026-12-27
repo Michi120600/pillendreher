@@ -91,7 +91,7 @@ function start() {
   app.replaceChildren(
     h("div", { class: "kopf" }, h("button", { class: "kitzel", "aria-label": "Käfer antippen", onclick: () => { sagt.textContent = einer(GEKITZELT.filter(x => x !== sagt.textContent)); } }, kaefer()),
       h("div", {}, h("h1", {}, `${gruss()}, Leonie!`), sagt)),
-    stand.lauf ? h("button", { class: "taste voll weitermachen", onclick: weitermachen }, "Weitermachen, wo du warst", h("small", {}, `${stand.lauf.name}: ${stand.lauf.geschafft} von ${stand.lauf.gesamt} geschafft`)) : null,
+    ...(stand.lauf ? [h("button", { class: "taste voll weitermachen", onclick: weitermachen }, "Weitermachen, wo du warst", h("small", {}, `${stand.lauf.name}: ${stand.lauf.geschafft} von ${stand.lauf.gesamt} geschafft`))] : []),
     h("div", { class: "bereiche", role: "group", "aria-label": "Bereich" }, ...["K", "S"].map(p =>
       h("button", { "aria-pressed": String(p === stand.prof), onclick: () => { stand.prof = p; speichern(); startScroll = 0; start(); } }, `Prof. ${p}`))),
     h("div", { class: "schnell" },
