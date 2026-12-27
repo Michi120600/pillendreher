@@ -124,13 +124,21 @@ function pille(name, wo, anzahl, best, onclick) {
 }
 
 /* ---------- Tutorial beim ersten Besuch ---------- */
+// Am iPhone hat die Homescreen-App einen eigenen Speicher. Der Hinweis kommt deshalb vor dem ersten Lernen.
+const alsApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const handy = /Android/.test(navigator.userAgent) ? "android" : /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? "iphone" : null;
+const HOMESCREEN = {
+  iphone: "Tipp in Safari auf „Teilen“ (Quadrat mit Pfeil nach oben, manchmal hinter „…“ versteckt). Wähl „Zum Home-Bildschirm“ und dann „Hinzufügen“. Mach das am besten gleich und lern immer dort, denn die App merkt sich deinen Lernstand getrennt von Safari.",
+  android: "Tipp in Chrome oben rechts auf die drei Punkte und dann auf „Zum Startbildschirm hinzufügen“ oder „App installieren“. Ab dann öffnest du sie über den Käfer.",
+};
 const TUTORIAL = [
   ["Servus Leonie!", "Das ist deine eigene Lern-App, gebaut aus deinen Unterlagen. Kein Zeitdruck und keine Energiepunkte: Du kannst so viel lernen, wie du willst."],
+  ...(handy && !alsApp ? [["Hol dir den Käfer aufs Handy", HOMESCREEN[handy]]] : []),
   ["So ist alles aufgeteilt", "Oben wählst du Prof. K oder Prof. S. Jede Unterlage ist ein Lernziel. Tipp darauf, dann siehst du die Teilziele als Pillen. „Bunt gemischt“ fragt quer durch alles."],
   ["Achtung, mehrere Antworten!", "Manchmal ist nur eine Antwort richtig, manchmal sind es mehrere. Über der Frage steht dann „Mehrere Antworten sind richtig“. Tipp alle richtigen an und dann auf „Prüfen“."],
   ["Und die anderen Fragen", "Es gibt auch Wahr oder falsch, Eintippen und Zuordnen. Beim Zuordnen tippst du zuerst links und dann rechts auf das, was zusammengehört."],
   ["Falsch ist nicht schlimm", "Du erfährst, warum es falsch war und auf welcher Seite du nachlesen kannst. Die Frage kommt wieder, bis sie sitzt. Machst du denselben Fehler öfter, wird der Käfer frech."],
-  ["Dein Lernstand bleibt", "Alles wird auf diesem Gerät gespeichert, auch eine angefangene Runde. Öffne die App deshalb immer im selben Browser. Für ein neues Handy gibt es ganz unten „Lernstand sichern“."],
+  ["Dein Lernstand bleibt", "Alles wird auf diesem Gerät gespeichert, auch eine angefangene Runde. Öffne die App deshalb immer auf demselben Weg. Für ein neues Handy gibt es ganz unten „Lernstand sichern“."],
 ];
 function tutorial() {
   let i = 0;
