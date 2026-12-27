@@ -100,7 +100,8 @@ function start() {
         "Fehler üben", h("small", {}, fehler.length ? `${fehler.length} ${fehler.length === 1 ? "Frage" : "Fragen"} offen` : "nichts offen"))),
     ...themen().map(lernziel),
     h("footer", {}, h("p", {}, "Dein Lernstand wird auf diesem Gerät automatisch gespeichert."),
-      h("button", { class: "link", onclick: tutorial }, "So geht’s"), h("button", { class: "link", onclick: sichern }, "Lernstand sichern"), h("button", { class: "link", onclick: holen }, "Lernstand holen")));
+      h("button", { class: "link", onclick: tutorial }, "So geht’s"), h("button", { class: "link", onclick: sichern }, "Lernstand sichern"), h("button", { class: "link", onclick: holen }, "Lernstand holen"),
+      h("p", { class: "gruesse" }, "Michi drückt dir die Daumen. Schöne Grüße! 🤞")));
   window.scrollTo(0, startScroll);
 }
 function lernziel(t) {

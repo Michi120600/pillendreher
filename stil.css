@@ -94,6 +94,7 @@ h1,h2,p{margin:0;text-wrap:pretty}
 .schimpf{display:flex;align-items:center;gap:.9rem;font-weight:700}
 .schimpf svg{width:5.5rem;flex:none;rotate:180deg;animation:umfallen .5s ease-out}
 .schimpf small{display:block;font-weight:500;opacity:.85}
+.gruesse{margin-top:1.5rem;font-weight:700;color:var(--text)}
 @keyframes umfallen{from{rotate:0deg}70%{rotate:200deg}}
 footer{margin-top:2.5rem;text-align:center;color:var(--leise);font-size:.9375rem}
 .tutorial{width:min(25rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);border:0;border-radius:1.5rem;padding:1.5rem;background:var(--karte);color:var(--text);text-align:center}
