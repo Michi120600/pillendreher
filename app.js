@@ -22,15 +22,44 @@ function mischen(liste) {
 }
 const norm = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^\p{L}\p{N}]/gu, "");
 
-// Lernstand: nur auf diesem Gerät. fertig = { lektion: beste Trefferzahl }, fehler = Fragetexte
-let stand = { fertig: {}, fehler: [] };
+// Lernstand: nur auf diesem Gerät. fertig = { lektion: beste Trefferzahl }, fehler = Fragetexte, prof = gewählter Bereich, offen = aufgeklappte Lernziele
+// tutorial = schon gesehen, patzer = { Fragetext: wie oft falsch }, lauf = angefangene Runde (Fragen als Text)
+let stand = { prof: "K", offen: [], fertig: {}, fehler: [], patzer: {}, lauf: null, tutorial: false };
 try { stand = { ...stand, ...JSON.parse(localStorage.getItem("pillendreher")) }; } catch { /* kein oder defekter Stand: neu beginnen */ }
 function speichern() {
   try { localStorage.setItem("pillendreher", JSON.stringify(stand)); } catch { /* privater Modus: Lernen geht trotzdem */ }
 }
 
-const ALLE = THEMEN.flatMap(t => t.lektionen.flatMap(l => l.fragen));
-const offeneFehler = () => ALLE.filter(f => stand.fehler.includes(f.q));
+const FARBEN = ["#5b4bc4", "#0b7a75", "#b8336a", "#2f66b5", "#9a5410", "#7a3f9d", "#3d7333"];
+const THEMEN = ["K", "S"].flatMap(p => LERNZIELE.filter(z => z.prof === p).map((z, i) => ({
+  ...z, farbe: FARBEN[i % FARBEN.length],
+  lektionen: z.teile.map(([id, name, seiten]) => ({ id, name, seiten,
+    fragen: (FRAGEN[id] ?? []).map(f => ({ ...f, quelle: `${z.info}, Seite ${f.s}` })) })),
+})));
+const themen = () => THEMEN.filter(t => t.prof === stand.prof);
+navigator.storage?.persist?.().catch(() => {}); // bittet den Browser, den Lernstand nicht von selbst zu löschen
+
+// Sicherung als Text, z. B. für ein neues Handy. Holen führt zusammen und nimmt nie etwas weg.
+async function sichern() {
+  const code = btoa(JSON.stringify(stand.fertig) + "\n" + encodeURIComponent(JSON.stringify([stand.fehler, stand.patzer])));
+  try { await navigator.clipboard.writeText(code); alert("Dein Lernstand ist kopiert. Schick ihn dir selbst, zum Beispiel per WhatsApp."); }
+  catch { prompt("Kopier diesen Text und heb ihn gut auf:", code); }
+}
+function holen() {
+  const code = prompt("Füg hier deinen gesicherten Lernstand ein:");
+  if (!code) return;
+  try {
+    const [fertig, rest] = atob(code.trim()).split("\n"), [fehler, patzer] = JSON.parse(decodeURIComponent(rest));
+    if (!Array.isArray(fehler)) throw 0;
+    for (const [id, n] of Object.entries(JSON.parse(fertig))) if (Number.isInteger(n)) stand.fertig[id] = Math.max(stand.fertig[id] ?? 0, n);
+    stand.fehler = [...new Set([...stand.fehler, ...fehler.map(String)])];
+    for (const [q, n] of Object.entries(patzer)) if (Number.isInteger(n)) stand.patzer[q] = Math.max(stand.patzer[q] ?? 0, n);
+  } catch { return alert("Das ist kein gültiger Lernstand. Es wurde nichts geändert."); }
+  speichern();
+  start();
+}
+const alleFragen = () => themen().flatMap(t => t.lektionen.flatMap(l => l.fragen));
+const offeneFehler = () => alleFragen().filter(f => stand.fehler.includes(f.q));
 
 const KAEFER = `<svg viewBox="0 0 200 130" aria-hidden="true">
 <ellipse cx="102" cy="122" rx="92" ry="6" fill="#5d5f85" opacity=".18"/>
@@ -50,51 +79,123 @@ function gruss() {
   return st < 5 ? "Noch wach" : st < 11 ? "Guten Morgen" : st < 18 ? "Hallo" : "Guten Abend";
 }
 function spruch() {
-  const n = offeneFehler().length, geschafft = THEMEN.flatMap(t => t.lektionen).filter(l => l.id in stand.fertig).length;
+  const n = offeneFehler().length, lektionen = themen().flatMap(t => t.lektionen), geschafft = lektionen.filter(l => l.id in stand.fertig).length;
   if (n) return n === 1 ? "Eine Frage wartet noch auf dich." : `${n} Fragen warten noch auf dich.`;
-  if (geschafft) return `${geschafft} von ${THEMEN.flatMap(t => t.lektionen).length} Lektionen hast du schon geschafft.`;
-  return "Such dir ein Thema aus, dann rollen wir los.";
+  if (geschafft) return `${geschafft} von ${lektionen.length} Teilzielen hast du schon geschafft.`;
+  return "Such dir ein Lernziel aus, dann rollen wir los.";
 }
 function start() {
   tasten = null;
-  const fehler = offeneFehler();
+  const fehler = offeneFehler(), sagt = h("p", { role: "status" }, spruch());
   app.style.removeProperty("--c");
   app.replaceChildren(
-    h("div", { class: "kopf" }, kaefer(), h("div", {}, h("h1", {}, `${gruss()}, Leonie!`), h("p", {}, spruch()))),
+    h("div", { class: "kopf" }, h("button", { class: "kitzel", "aria-label": "Käfer antippen", onclick: () => { sagt.textContent = einer(GEKITZELT.filter(x => x !== sagt.textContent)); } }, kaefer()),
+      h("div", {}, h("h1", {}, `${gruss()}, Leonie!`), sagt)),
+    stand.lauf ? h("button", { class: "taste voll weitermachen", onclick: weitermachen }, "Weitermachen, wo du warst", h("small", {}, `${stand.lauf.name}: ${stand.lauf.geschafft} von ${stand.lauf.gesamt} geschafft`)) : null,
+    h("div", { class: "bereiche", role: "group", "aria-label": "Bereich" }, ...["K", "S"].map(p =>
+      h("button", { "aria-pressed": String(p === stand.prof), onclick: () => { stand.prof = p; speichern(); startScroll = 0; start(); } }, `Prof. ${p}`))),
     h("div", { class: "schnell" },
-      h("button", { class: "taste", onclick: () => ueben({ name: "Bunt gemischt", fragen: ALLE }) }, "Bunt gemischt", h("small", {}, "aus allen Themen")),
+      h("button", { class: "taste", disabled: !alleFragen().length, onclick: () => ueben({ name: "Bunt gemischt", fragen: alleFragen() }) }, "Bunt gemischt", h("small", {}, `alles von Prof. ${stand.prof}`)),
       h("button", { class: "taste", disabled: !fehler.length, onclick: () => ueben({ name: "Fehler üben", fragen: offeneFehler(), fehlerRunde: true }) },
         "Fehler üben", h("small", {}, fehler.length ? `${fehler.length} ${fehler.length === 1 ? "Frage" : "Fragen"} offen` : "nichts offen"))),
-    BEISPIEL ? h("p", { class: "hinweis" }, "Noch mit Beispielfragen. Deine Unterlagen kommen als Nächstes dazu.") : null,
-    ...THEMEN.map(t => h("section", { class: "thema", style: `--c:${t.farbe}` },
-      h("header", {}, h("h2", {}, t.name), h("p", {}, t.info)),
-      h("ol", { class: "pfad" },
-        ...t.lektionen.map(l => pille(l.name, l.fragen.length, stand.fertig[l.id],
-          () => ueben({ ...l, farbe: t.farbe }))),
-        pille("Alles aus dem Thema", Math.min(RUNDE, t.lektionen.flatMap(l => l.fragen).length), stand.fertig["mix-" + t.lektionen[0].id],
-          () => ueben({ id: "mix-" + t.lektionen[0].id, name: t.name, farbe: t.farbe, fragen: t.lektionen.flatMap(l => l.fragen) }))))));
+    ...themen().map(lernziel),
+    h("footer", {}, h("p", {}, "Dein Lernstand wird auf diesem Gerät automatisch gespeichert."),
+      h("button", { class: "link", onclick: tutorial }, "So geht’s"), h("button", { class: "link", onclick: sichern }, "Lernstand sichern"), h("button", { class: "link", onclick: holen }, "Lernstand holen")));
   window.scrollTo(0, startScroll);
 }
-function pille(name, anzahl, best, onclick) {
+function lernziel(t) {
+  const alle = t.lektionen.flatMap(l => l.fragen), mix = "mix-" + t.lektionen[0].id;
+  const geschafft = t.lektionen.filter(l => l.id in stand.fertig).length, n = t.lektionen.length;
+  const box = h("details", { class: "thema", style: `--c:${t.farbe}`, open: stand.offen.includes(t.info),
+    ontoggle: () => { stand.offen = stand.offen.filter(x => x !== t.info).concat(box.open ? t.info : []); speichern(); } },
+    h("summary", {}, h("h2", {}, t.name),
+      h("p", {}, `${t.info} · ` + (geschafft === n ? "Lernziel erreicht ✓" : `${geschafft} von ${n} ${n === 1 ? "Teilziel" : "Teilzielen"} geschafft`)),
+      h("div", { class: "kapsel", "aria-hidden": "true" }, h("b", { style: `width:${geschafft / n * 100}%` }))),
+    h("ol", { class: "pfad" },
+      ...t.lektionen.map(l => pille(l.name, `Seite ${l.seiten}`, Math.min(RUNDE, l.fragen.length), stand.fertig[l.id], () => ueben({ ...l, farbe: t.farbe }))),
+      n > 1 ? pille("Alles gemischt", "ganze Unterlage", Math.min(RUNDE, alle.length), stand.fertig[mix],
+        () => ueben({ id: mix, name: t.name, farbe: t.farbe, fragen: alle })) : null));
+  return box;
+}
+function pille(name, wo, anzahl, best, onclick) {
   const fertig = best != null;
-  return h("li", {}, h("button", { class: "pille" + (fertig ? " fertig" : ""), onclick }, h("i", {}),
-    h("span", {}, name, h("small", {}, fertig ? `geschafft, ${best} von ${anzahl} auf Anhieb` : `${anzahl} Fragen`))));
+  return h("li", {}, h("button", { class: "pille" + (fertig ? " fertig" : ""), disabled: !anzahl, onclick }, h("i", {}),
+    h("span", {}, name, h("small", {}, `${wo} · ` + (!anzahl ? "Fragen kommen noch" : fertig ? `geschafft, ${best} von ${anzahl} auf Anhieb` : `${anzahl} Fragen`)))));
 }
 
+/* ---------- Tutorial beim ersten Besuch ---------- */
+const TUTORIAL = [
+  ["Servus Leonie!", "Das ist deine eigene Lern-App, gebaut aus deinen Unterlagen. Kein Zeitdruck und keine Energiepunkte: Du kannst so viel lernen, wie du willst."],
+  ["So ist alles aufgeteilt", "Oben wählst du Prof. K oder Prof. S. Jede Unterlage ist ein Lernziel. Tipp darauf, dann siehst du die Teilziele als Pillen. „Bunt gemischt“ fragt quer durch alles."],
+  ["Achtung, mehrere Antworten!", "Manchmal ist nur eine Antwort richtig, manchmal sind es mehrere. Über der Frage steht dann „Mehrere Antworten sind richtig“. Tipp alle richtigen an und dann auf „Prüfen“."],
+  ["Und die anderen Fragen", "Es gibt auch Wahr oder falsch, Eintippen und Zuordnen. Beim Zuordnen tippst du zuerst links und dann rechts auf das, was zusammengehört."],
+  ["Falsch ist nicht schlimm", "Du erfährst, warum es falsch war und auf welcher Seite du nachlesen kannst. Die Frage kommt wieder, bis sie sitzt. Machst du denselben Fehler öfter, wird der Käfer frech."],
+  ["Dein Lernstand bleibt", "Alles wird auf diesem Gerät gespeichert, auch eine angefangene Runde. Öffne die App deshalb immer im selben Browser. Für ein neues Handy gibt es ganz unten „Lernstand sichern“."],
+];
+function tutorial() {
+  let i = 0;
+  const titel = h("h2", { id: "tut-titel", tabindex: "-1" }), text = h("p"), punkte = h("p", { class: "hinweis" });
+  const zurueck = h("button", { class: "taste", onclick: () => zeig(i - 1) }, "Zurück");
+  const weiter = h("button", { class: "taste voll", onclick: () => i < TUTORIAL.length - 1 ? zeig(i + 1) : box.close() });
+  const box = h("dialog", { class: "tutorial", "aria-labelledby": "tut-titel", onclose: () => { stand.tutorial = true; speichern(); box.remove(); } },
+    kaefer(), punkte, titel, text, h("div", { class: "knoepfe" }, zurueck, weiter),
+    h("button", { class: "link", onclick: () => box.close() }, "Überspringen"));
+  const zeig = n => {
+    i = n;
+    [titel.textContent, text.textContent] = TUTORIAL[i];
+    punkte.textContent = `${i + 1} von ${TUTORIAL.length}`;
+    zurueck.disabled = !i;
+    weiter.textContent = i < TUTORIAL.length - 1 ? "Weiter" : "Los geht’s";
+    titel.focus();
+  };
+  document.body.append(box);
+  box.showModal();
+  zeig(0);
+}
+
+/* ---------- Schabernack ---------- */
+const SPRUECHE = {
+  2: ["Bist du dumm? 😄 Die hatten wir doch gerade erst.", "Bist du dir sicher, dass das das Richtige für dich ist?", "Schon wieder? Der Käfer schüttelt den Kopf.", "Zweimal dieselbe Frage, zweimal daneben. Respekt."],
+  3: ["Zum dritten Mal! Der Käfer ist vor Schreck umgefallen.", "Schon mal über eine Karriere als Influencerin nachgedacht?", "Alle guten Dinge sind drei. Das hier leider nicht.", "Leonie. Bitte. Der Käfer hat auch Gefühle."],
+  4: ["Ich sag’s niemandem. Aber ich zähle mit.", "Bitte versprich mir, dass du diese Frage nie einem Kunden beantwortest.", "Langsam glaube ich, du machst das mit Absicht.", "Der Käfer hat gekündigt. Du darfst seine Pille weiterrollen."],
+};
+const einer = liste => liste[Math.floor(Math.random() * liste.length)];
+function schimpfen(q) { // q wurde gerade falsch beantwortet
+  const n = (stand.patzer[q] ?? 0) + 1;
+  return n < 2 ? null : h("div", { class: "schimpf" }, kaefer(), h("p", {}, einer(SPRUECHE[Math.min(n, 4)]), h("small", {}, `Diese Frage: ${n}-mal falsch`)));
+}
+const GEKITZELT = ["Hihi, das kitzelt!", "Lern lieber, statt mich anzutippen.", "Finger weg von meiner Pille!", "Ich rolle hier schwer. Und du?", "Noch einmal und ich sag’s deinen Profs.", "Das ist keine Prüfungsfrage, Leonie."];
+
 /* ---------- Übungsrunde ---------- */
+function laufMerken(l) {
+  const q = f => f.q;
+  stand.lauf = l && { id: l.id, name: l.name, farbe: l.farbe, fehlerRunde: l.fehlerRunde, gesamt: l.gesamt, geschafft: l.geschafft, aufAnhieb: l.aufAnhieb,
+    alle: l.alle.map(q), schlange: l.schlange.map(q), verpatzt: [...l.verpatzt].map(q) };
+  speichern();
+}
+function weitermachen() {
+  const alle = new Map(THEMEN.flatMap(t => t.lektionen.flatMap(l => l.fragen)).map(f => [f.q, f])), l = stand.lauf;
+  const holeFragen = liste => liste.map(q => alle.get(q)).filter(Boolean);
+  const schlange = holeFragen(l.schlange);
+  if (!schlange.length) { laufMerken(null); return start(); } // Fragen wurden inzwischen geändert
+  zeigen({ ...l, alle: holeFragen(l.alle), schlange, gesamt: l.geschafft + schlange.length, verpatzt: new Set(holeFragen(l.verpatzt)) });
+}
+function zeigen(lauf) {
+  startScroll = location.hash ? startScroll : window.scrollY;
+  if (!location.hash) history.pushState(null, "", "#ueben"); // Zurück-Taste am Handy führt zur Startseite
+  app.style.setProperty("--c", lauf.farbe ?? "#5b4bc4");
+  zeigeFrage(lauf);
+}
 let startScroll = 0, tasten = null;
 function ueben(runde) {
-  startScroll = location.hash ? startScroll : window.scrollY;
-  if (!location.hash) location.hash = "ueben"; // Zurück-Taste am Handy führt zur Startseite
   const liste = mischen(runde.fragen).slice(0, RUNDE);
-  const lauf = { ...runde, alle: runde.fragen, schlange: [...liste], gesamt: liste.length, geschafft: 0, aufAnhieb: 0, verpatzt: new Set() };
-  app.style.setProperty("--c", runde.farbe ?? "#5b4bc4");
-  zeigeFrage(lauf);
+  zeigen({ ...runde, alle: runde.fragen, schlange: [...liste], gesamt: liste.length, geschafft: 0, aufAnhieb: 0, verpatzt: new Set() });
 }
 
 function zeigeFrage(lauf) {
   const f = lauf.schlange[0];
   if (!f) return ende(lauf);
+  laufMerken(lauf);
   const art = "paare" in f ? paare : "text" in f ? eintippen : auswahl;
   const balken = h("b", { style: `width:${lauf.geschafft / lauf.gesamt * 100}%` });
   const seite = h("div", { class: "ueben" },
@@ -118,10 +219,12 @@ function zeigeFrage(lauf) {
         if (!wiederholung) {
           lauf.aufAnhieb++;
           stand.fehler = stand.fehler.filter(q => q !== f.q);
+          delete stand.patzer[f.q];
         }
       } else {
         lauf.verpatzt.add(f);
         lauf.schlange.push(f);
+        stand.patzer[f.q] = (stand.patzer[f.q] ?? 0) + 1;
         if (!stand.fehler.includes(f.q)) stand.fehler.push(f.q);
       }
       speichern();
@@ -130,9 +233,10 @@ function zeigeFrage(lauf) {
     const weiter = h("button", { class: "taste voll", onclick: () => werten(antwort.ok) }, "Weiter");
     seite.append(h("div", { class: "puffer" }), h("section", { class: "meldung " + (antwort.ok ? "gut" : "schlecht"), role: "status" },
       h("h2", {}, antwort.ok ? "Richtig!" : "Das stimmt nicht ganz."),
+      antwort.ok ? null : schimpfen(f.q),
       ...(antwort.gruende ?? []).map(g => h("p", {}, g)),
       antwort.loesung ? h("p", {}, h("strong", {}, "Richtig ist: "), antwort.loesung) : null,
-      h("p", {}, f.e), weiter,
+      h("p", {}, f.e), h("p", { class: "quelle" }, "Nachlesen: " + f.quelle), weiter,
       antwort.tippfehler ? h("button", { class: "link", onclick: () => werten(true) }, "War nur ein Tippfehler") : null));
     if (antwort.ok) balken.style.width = (lauf.geschafft + 1) / lauf.gesamt * 100 + "%";
     weiter.focus({ preventScroll: true });
@@ -193,7 +297,8 @@ function eintippen(f, fertig) {
 
 function paare(f, fertig) {
   tasten = null;
-  const links = mischen(Object.keys(f.paare)), rechts = mischen(Object.values(f.paare));
+  const reihe = "1" in f.paare; // Reihenfolge-Frage: Zahlen bleiben sortiert
+  const links = reihe ? Object.keys(f.paare) : mischen(Object.keys(f.paare)), rechts = mischen(Object.values(f.paare));
   const fehler = new Set();
   let wahl = null, offen = links.length;
   const druck = (k, seite, wert) => {
@@ -222,13 +327,14 @@ function paare(f, fertig) {
   };
   const knopf = (wert, seite) => { const k = h("button", { class: "taste", "aria-pressed": "false", onclick: () => druck(k, seite, wert) }, wert); return k; };
   const ansage = h("p", { class: "hinweis", role: "status" });
-  return { text: "Tippe die passenden Paare an",
-    inhalt: h("div", {}, h("div", { class: "optionen zwei" }, ...links.flatMap((l, i) => [knopf(l, "l"), knopf(rechts[i], "r")])), ansage) };
+  return { text: reihe ? "Tippe eine Zahl und den passenden Schritt an" : "Tippe die passenden Paare an",
+    inhalt: h("div", {}, h("div", { class: "optionen zwei" + (reihe ? " reihe" : "") }, ...links.flatMap((l, i) => [knopf(l, "l"), knopf(rechts[i], "r")])), ansage) };
 }
 
 function ende(lauf) {
   tasten = null;
-  if (lauf.id) { stand.fertig[lauf.id] = Math.max(stand.fertig[lauf.id] ?? 0, lauf.aufAnhieb); speichern(); }
+  if (lauf.id) stand.fertig[lauf.id] = Math.max(stand.fertig[lauf.id] ?? 0, lauf.aufAnhieb);
+  laufMerken(null);
   const alles = lauf.aufAnhieb === lauf.gesamt;
   const rest = lauf.fehlerRunde ? offeneFehler() : lauf.alle;
   const titel = h("h1", { tabindex: "-1" }, alles ? "Perfekt, Leonie! Alles auf Anhieb richtig." : "Geschafft, Leonie!");
@@ -251,6 +357,15 @@ addEventListener("keydown", ev => {
     tasten.pruefen.click();
   }
 });
-addEventListener("hashchange", () => { if (!location.hash) start(); });
-if (location.hash) history.replaceState(null, "", location.pathname);
+const ohneHash = () => { if (location.hash) history.replaceState(null, "", location.pathname + location.search); };
+addEventListener("popstate", () => { // Zurück und Vor im Browser
+  if (location.hash && stand.lauf) return weitermachen();
+  ohneHash();
+  start();
+});
+// Neu geladen mitten in einer Runde: dort weitermachen, die Startseite kommt als Eintrag davor
+const mittendrin = location.hash && stand.lauf;
+ohneHash();
 start();
+if (mittendrin) weitermachen();
+if (!stand.tutorial) tutorial();

@@ -1,13 +1,17 @@
-// Prüft fragen.js: node pruefen.mjs
+// Prüft alle Fragendateien: node pruefen.mjs [Datei …], ohne Angabe die aus index.html
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const T = new Function(readFileSync(new URL("fragen.js", import.meta.url), "utf8") + ";return THEMEN")();
-const ids = new Set(), fragen = new Set();
-for (const t of T) for (const l of t.lektionen) {
-  assert(!ids.has(l.id), "Lektions-id doppelt: " + l.id); ids.add(l.id);
-  assert(l.fragen.length, "Lektion leer: " + l.id);
-  for (const f of l.fragen) {
+const lies = f => readFileSync(new URL(f, import.meta.url), "utf8");
+const dateien = process.argv.length > 2 ? process.argv.slice(2) : [...lies("index.html").matchAll(/src="(fragen\/[^"]+)"/g)].map(m => m[1]);
+const [ZIELE, FRAGEN] = new Function(lies("lernziele.js") + dateien.map(lies).join("\n") + ";return [LERNZIELE, FRAGEN]")();
+const ids = ZIELE.flatMap(z => z.teile.map(t => t[0])), fragen = new Set();
+assert.equal(new Set(ids).size, ids.length, "Teilziel-id doppelt");
+for (const [id, liste] of Object.entries(FRAGEN)) {
+  assert(ids.includes(id), "Unbekanntes Teilziel: " + id);
+  assert(liste.length, "Teilziel ohne Fragen: " + id);
+  for (const f of liste) {
     assert(f.q && f.e, "Frage oder Erklärung fehlt: " + f.q);
+    assert(Number.isInteger(f.s), "Seite fehlt: " + f.q);
     assert(!fragen.has(f.q), "Frage doppelt: " + f.q); fragen.add(f.q);
     assert.equal(["richtig", "wahr", "text", "paare"].filter(k => k in f).length, 1, "Frageart unklar: " + f.q);
     if ("richtig" in f) {
@@ -20,4 +24,4 @@ for (const t of T) for (const l of t.lektionen) {
     if ("paare" in f) assert.equal(new Set(Object.values(f.paare)).size, Object.keys(f.paare).length, "Paare nicht eindeutig: " + f.q);
   }
 }
-console.log(`OK: ${T.length} Themen, ${ids.size} Lektionen, ${fragen.size} Fragen`);
+console.log(`OK: ${ZIELE.length} Lernziele, ${ids.length} Teilziele, ${fragen.size} Fragen, ohne Fragen: ${ids.filter(i => !FRAGEN[i]?.length).length}`);
