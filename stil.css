@@ -18,6 +18,9 @@ h1,h2,p{margin:0;text-wrap:pretty}
 .kopf p,.hinweis{color:var(--leise);margin-top:.35rem}
 .hinweis{font-size:.9375rem;margin:.9rem 0 0}
 .schnell{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.markiert{grid-column:1/-1}
+mark{background:linear-gradient(100deg,#ffb3d9,#ff9ccd);color:#22234a;border-radius:.5em .25em;padding:.1em .45em}
+.art mark{margin-right:.6rem;font-weight:700;font-size:.875rem}
 .taste{border:2px solid var(--linie);border-bottom-width:5px;border-radius:1rem;background:var(--karte);padding:.8rem 1rem;font-weight:700;min-height:3.25rem}
 .taste:active:not(:disabled){transform:translateY(3px);border-bottom-width:2px;margin-bottom:3px}
 .taste:disabled{color:var(--leise);cursor:default;opacity:.75}

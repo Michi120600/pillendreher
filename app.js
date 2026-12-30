@@ -86,7 +86,7 @@ function spruch() {
 }
 function start() {
   tasten = null;
-  const fehler = offeneFehler(), sagt = h("p", { role: "status" }, spruch());
+  const fehler = offeneFehler(), markierte = alleFragen().filter(f => f.m), sagt = h("p", { role: "status" }, spruch());
   app.style.removeProperty("--c");
   app.replaceChildren(
     h("div", { class: "kopf" }, h("button", { class: "kitzel", "aria-label": "Käfer antippen", onclick: () => { sagt.textContent = einer(GEKITZELT.filter(x => x !== sagt.textContent)); } }, kaefer()),
@@ -95,6 +95,8 @@ function start() {
     h("div", { class: "bereiche", role: "group", "aria-label": "Bereich" }, ...["K", "S"].map(p =>
       h("button", { "aria-pressed": String(p === stand.prof), onclick: () => { stand.prof = p; speichern(); startScroll = 0; start(); } }, `Prof. ${p}`))),
     h("div", { class: "schnell" },
+      h("button", { class: "taste markiert", disabled: !markierte.length, onclick: () => ueben({ name: "Nur Markiertes", fragen: markierte }) },
+        h("mark", {}, "Nur Markiertes"), h("small", {}, `was du bei Prof. ${stand.prof} angestrichen hast`)),
       h("button", { class: "taste", disabled: !alleFragen().length, onclick: () => ueben({ name: "Bunt gemischt", fragen: alleFragen() }) }, "Bunt gemischt", h("small", {}, `alles von Prof. ${stand.prof}`)),
       h("button", { class: "taste", disabled: !fehler.length, onclick: () => ueben({ name: "Fehler üben", fragen: offeneFehler(), fehlerRunde: true }) },
         "Fehler üben", h("small", {}, fehler.length ? `${fehler.length} ${fehler.length === 1 ? "Frage" : "Fragen"} offen` : "nichts offen"))),
@@ -197,7 +199,8 @@ function zeigen(lauf) {
 }
 let startScroll = 0, tasten = null;
 function ueben(runde) {
-  const liste = mischen(runde.fragen).slice(0, RUNDE);
+  // Markiertes (f.m) kommt etwa dreimal so leicht dran wie der Rest
+  const liste = mischen(runde.fragen.map(f => [Math.random() ** (f.m ? 1 / 3 : 1), f]).sort((a, b) => b[0] - a[0]).slice(0, RUNDE).map(x => x[1]));
   zeigen({ ...runde, alle: runde.fragen, schlange: [...liste], gesamt: liste.length, geschafft: 0, aufAnhieb: 0, verpatzt: new Set() });
 }
 
@@ -244,7 +247,7 @@ function zeigeFrage(lauf) {
       h("h2", {}, antwort.ok ? "Richtig!" : "Das stimmt nicht ganz."),
       antwort.ok ? null : schimpfen(f.q),
       ...(antwort.gruende ?? []).map(g => h("p", {}, g)),
-      antwort.loesung ? h("p", {}, h("strong", {}, "Richtig ist: "), antwort.loesung) : null,
+      antwort.loesung ? h("p", {}, h("strong", {}, "Richtige Antwort: "), antwort.loesung) : null,
       h("p", {}, f.e), h("p", { class: "quelle" }, "Nachlesen: " + f.quelle), weiter,
       antwort.tippfehler ? h("button", { class: "link", onclick: () => werten(true) }, "War nur ein Tippfehler") : null));
     if (antwort.ok) balken.style.width = (lauf.geschafft + 1) / lauf.gesamt * 100 + "%";
@@ -252,7 +255,7 @@ function zeigeFrage(lauf) {
   };
 
   const { text, inhalt, pruefen } = art(f, fertig);
-  seite.append(h("p", { class: "art" }, hinweis + text), titel, inhalt);
+  seite.append(h("p", { class: "art" }, f.m ? h("mark", {}, "Von dir markiert") : null, hinweis + text), titel, inhalt);
   if (pruefen) seite.append(h("div", { class: "fuss" }, pruefen));
   app.replaceChildren(seite);
   window.scrollTo(0, 0);

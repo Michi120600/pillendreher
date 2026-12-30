@@ -19,13 +19,15 @@ FRAGEN["k1-diffusion"] = [
 ];
 ```
 
-`s` ist die Seite im PDF. Danach immer `node pruefen.mjs` laufen lassen.
+`s` ist die Seite im PDF. `m: true` heißt: Leonie hat genau dieses Wissen mit Textmarker markiert. Solche Fragen tragen ein Zeichen, kommen öfter dran und bilden „Nur Markiertes“. Danach immer `node pruefen.mjs` laufen lassen.
 
 ## Regeln für gute Fragen
 
-- Jedes Teilziel hat 7 bis 10 Fragen zu genau seinen Seiten. Zusammen decken sie alles Prüfungsrelevante der Unterlage ab.
+- Jedes Teilziel hat mindestens 7 Fragen zu genau seinen Seiten. Zusammen decken sie alles Prüfungsrelevante der Unterlage ab.
 - Nur fragen, was in der Unterlage steht (Text, Abbildungen, Notizen). Selbst formulieren, keine Sätze abschreiben.
 - Leonies handschriftliche Notizen und farbige Markierungen zeigen, was wichtig ist. Was sie mit „nicht so genau“ markiert hat, weglassen. Organisatorisches (Termine, Namen der Vortragenden) weglassen.
+- Den Wortlaut von `q` und die ids nie ändern, wenn die Frage schon online war: Leonies Lernstand hängt daran.
+- Gern hinterlistig, aber fair (Leonies Wunsch): knapp daneben, vertauscht, „Welche Aussage ist falsch?“. Die Begründung löst die Falle auf.
 - Arten mischen: vor allem Auswahl, dazu je Teilziel etwa 1 bis 2 Zuordnungen, 1 Eintippen, 1 Mehrfachauswahl, höchstens 2 Wahr/Falsch.
 - Falsche Antworten müssen plausibel sein und dürfen nicht teilweise stimmen. Die richtige Antwort darf nicht durch ihre Länge auffallen.
 - Die Begründung sagt konkret, was an DIESER Antwort falsch ist, z. B. was der Begriff wirklich bedeutet. Nicht bloß „Das stimmt nicht“.
